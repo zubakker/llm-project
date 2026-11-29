@@ -144,6 +144,7 @@ class LLMClient:
         key = self._key(path, body)
         data = self._read(key)
         if data is not None:
+            # self._clear(path, body)
             self.stats.cache_hits += 1
             return data
         data = self._post(path, body)
@@ -158,7 +159,8 @@ class LLMClient:
                 f"сервис модели недоступен ({exc}). Проверьте, что он запущен, и адрес LLM_BASE_URL"
             ) from exc
         if response.status_code != 200:
-            raise LLMError(f"сервис модели ответил кодом {response.status_code}: {response.text[:300]}")
+            # raise LLMError(f"сервис модели ответил кодом {response.status_code}: {response.text[:300]}")
+            raise LLMError(f"сервис модели ответил кодом {response.status_code}: \n{body}\n {response.text}")
         return response.json()
 
     @staticmethod
@@ -177,6 +179,12 @@ class LLMClient:
             return
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         (self.cache_dir / f"{key}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def _clear(self, key: str, data: dict) -> None:
+        if self.cache_dir is None:
+            return
+        self.cache_dir.unlink(f"{key}.json")
+        # (self.cache_dir / f"{key}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
 def _parse_call(raw: dict, index: int) -> ToolCall:

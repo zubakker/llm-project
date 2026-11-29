@@ -1,7 +1,7 @@
 # Команды проекта. Файл остаётся как есть.
 # По умолчанию всё выполняется в контейнере. Чтобы работать без Docker, передайте RUN="uv run":
 #   make test RUN="uv run"
-RUN ?= docker compose run --rm app
+RUN ?= docker-compose run app
 MODE ?= agent
 ARGS ?=
 Q ?= Ошибка E-17 на AR-210. Какую деталь заказать, есть ли она на складе в Казани и сколько она стоит?
@@ -15,14 +15,14 @@ export
 	cp .env.example .env
 
 up: .env ## собрать и запустить сервисы
-	docker compose up -d --build app erp
+	docker-compose up  --build app erp
 
 up-llm: .env ## запустить модельный сервер в контейнере
-	docker compose --profile local-llm up -d llm
+	docker-compose --profile local-llm up  llm
 
 pull-models: ## скачать модели в контейнер llm
-	docker compose --profile local-llm exec llm ollama pull $(LLM_MODEL)
-	docker compose --profile local-llm exec llm ollama pull $(EMBED_MODEL)
+	docker-compose --profile local-llm exec llm ollama pull $LLM_MODEL
+	docker-compose --profile local-llm exec llm ollama pull $EMBED_MODEL
 
 index: ## построить граф, сообщества и сводки
 	$(RUN) python -m assistant index
@@ -46,4 +46,4 @@ lint: ## линтер
 	$(RUN) ruff check .
 
 down: ## остановить сервисы
-	docker compose --profile local-llm down
+	docker-compose --profile local-llm down

@@ -25,4 +25,4 @@ def run_agent(
     и результатами инструментов.
     """
     # TODO: цикл, проверки аргументов, повторы, подтверждение, проверка итогового ответа
-    raise NotImplementedError("Реализуйте run_agent")
+    # raise NotImplementedError("Реализуйте run_agent")

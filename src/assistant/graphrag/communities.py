@@ -2,7 +2,7 @@
 
 import networkx as nx
 
-from assistant.infra.llm import LLMClient
+from assistant.infra.llm import LLMClient, SEED
 from assistant.infra.schemas import Community
 
 
@@ -12,7 +12,9 @@ def detect_communities(graph: nx.DiGraph) -> list[Community]:
     Каждый узел входит ровно в одно сообщество. Поле `summary` здесь остаётся пустым.
     """
     # TODO: снять направление рёбер, разбить с учётом weight, вернуть Community с номерами по порядку
-    raise NotImplementedError("Реализуйте detect_communities")
+    communities = nx.louvain_communities(graph, seed=SEED)
+    print(communities)
+    # raise NotImplementedError("Реализуйте detect_communities")
 
 
 def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient) -> str:
