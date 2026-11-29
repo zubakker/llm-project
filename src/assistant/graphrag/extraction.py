@@ -67,6 +67,7 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
                            max_tokens=256)
             res = json.loads(res.content)
             # print(res)
+            print('im trying')
             vocab= vocabulary()
             dropped = 0
             entities = []
@@ -105,9 +106,10 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
                     # типы сущностей не сходятся с типами в отношении
                     dropped += 1
                 else:
-                    relations.append(Relation(type=relation['type'], 
-                                              subject=relation['subject'], 
-                                              object=relation['object']))
+                    subj = Entity(type=relation['subject_type'], name=sub_nm)
+                    obj = Entity(type=relation['object_type'], name=obj_nm)
+                    relations.append(Relation(type=relation['type'], subject=subj, object=obj))
+            print('dropped:', dropped)
         except Exception as e:
             messages.append({
                 'role': 'system',
@@ -115,17 +117,20 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
             })
             failed += 1
             # Знаете бывает вайбкодинг. А я вот это называю 
+        if failed == 0:
+            break
     
 
     if failed > 1:
         # Это если оба раза провалились
-        return None
+        return ExtractionResult( chunk_id=chunk.chunk_id, doc_id=chunk.doc_id)
 
     ans = ExtractionResult(
         chunk_id=chunk.chunk_id,
         doc_id=chunk.doc_id,
         entities=entities,
-        relations=relations
+        relations=relations,
+        dropped=dropped
     )
     return ans
 
