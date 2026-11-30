@@ -88,7 +88,7 @@ TOOL_SCHEMAS: list[dict] = [
                                 'description': 'код детали'},
                     'warehouse': {'type': 'string', 
                                   'description': 'имя склада'},
-                    'qty': {'type': 'int', 
+                    'qty': {'type': 'integer', 
                             'description': 'количество'},
                     'model': {'type': 'string', 
                               'description': 'код модели'}

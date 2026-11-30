@@ -109,13 +109,15 @@ def run_agent(
     sys_prompt = f'''
     Твоя задача работать с системой учёта оборудования, базой знаний и помогать пользователям 
     с их вопросами.
-    Вызывай доступные тебе инструменты чтобы помочь пользователю. Ответ без вызова функции
+    Вызывай доступные тебе инструменты чтобы помочь пользователю. 
+    Ответ без вызова функции
     считается финальным ответом.
 
     {TABLES}
     '''
     messages = [
-        { 'role': 'system',    'content': sys_prompt }
+        { 'role': 'system',    'content': sys_prompt },
+        { 'role': 'user',      'content': question   },
     ]
     steps = []
     sources = set()
@@ -223,7 +225,7 @@ def run_agent(
                         cache[h] = toolres
                     if 'refused' in toolres:
                         refused = toolres['refused']
-                    messages.append({ 'role': 'system', 'content': toolres})
+                    messages.append({ 'role': 'system', 'content': toolres['answer']})
                     steps.append(ToolStep(tool=call.name, 
                                           args=call.arguments,
                                           result=toolres))
