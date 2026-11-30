@@ -95,7 +95,6 @@ def evaluate(questions: list[dict], run: Callable[[dict], Outcome], known_codes:
     """
     rows = []
     for question in questions:
-        print('вопрос: ', question['question'][:32])
         before = (stats.calls, stats.prompt_tokens + stats.completion_tokens) if stats else (0, 0)
         outcome = run(question)
         after = (stats.calls, stats.prompt_tokens + stats.completion_tokens) if stats else (0, 0)

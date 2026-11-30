@@ -1,11 +1,43 @@
 """Извлечение сущностей и связей из чанка. Требование FR-1."""
-import os
 import json
-from assistant.infra.llm import LLMClient
-from assistant.infra.schemas import Chunk, ExtractionResult, EXTRACTION_SCHEMA, ENTITY_TYPES, Relation, Entity, RELATION_SIGNATURES
-from assistant.infra.grounding import find_codes, canonical_name, CODE_TYPES
-from assistant.infra.config import vocabulary
 
+from assistant.infra.config import vocabulary
+from assistant.infra.grounding import CODE_TYPES, canonical_name, find_codes
+from assistant.infra.llm import LLMClient
+from assistant.infra.schemas import (
+    ENTITY_TYPES,
+    EXTRACTION_SCHEMA,
+    RELATION_SIGNATURES,
+    Chunk,
+    Entity,
+    ExtractionResult,
+    Relation,
+)
+
+TABLES = '''
+    Существующие типы сущностей и их примеры:
+    | Тип сущности  | Как записывается имя            | Пример        |
+    | ------------- | ------------------------------- | ------------- |
+    | ProductLine   | название линейки	              | Арктика       |
+    | Model	        | код модели	                  | AR-210        |
+    | Component	    | название узла строчными буквами | пусковое реле |
+    | Part	        | номер детали	                  | P-1042        |
+    | ErrorCode	    | код ошибки	                  | E-17          |
+    | Procedure	    | номер регламента	              | SP-104        |
+    | Supplier	    | название поставщика	          | КомпрессорМаш |
+
+    Существующие связи:
+    | Тип связи	  | От кого к кому         | Смысл                                      |
+    |  ---------- | ---------------------- | ------------------------------------------ |
+    | BELONGS_TO  | Model -> ProductLine   | модель входит в линейку                    |
+    | HAS_PART    | Model -> Part          | в модели установлена деталь                |
+    | IS_A        | Part -> Component      | деталь является узлом этого вида           |
+    | INDICATES   | ErrorCode -> Component | ошибка указывает на отказ узла             |
+    | FIXED_BY    | ErrorCode -> Procedure | ошибка устраняется по регламенту           |
+    | REPLACED_BY | Part -> Part           | деталь снята с производства и заменена     |
+    | SUPPLIED_BY | Part -> Supplier       | деталь поставляет поставщик                |
+    | FAILED      | Model -> Component     | в отчёте о ремонте зафиксирован отказ узла |
+'''
 
 def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     """Возвращает сущности и связи чанка строго по схеме графа.
@@ -44,12 +76,24 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     | SUPPLIED_BY | Part -> Supplier       | деталь поставляет поставщик                |
     | FAILED      | Model -> Component     | в отчёте о ремонте зафиксирован отказ узла |
     
-    Ответ возвращай в формате JSON: сущность и связь по примеру.
+    Ответ возвращай в формате JSON: сущность и связь по примеру. 
+    Без повторений внутри одного сообщения.
 
 
     '''
-    exa_inp = 'Сервисный бюллетень SB-2025-01\n\nДеталь P-1046 (вентилятор испарителя) снята с производства. Вместо неё устанавливается деталь P-1046B.\n\nПоставщик детали P-1046B – «ВентПром». Детали взаимозаменяемы по посадочным местам и разъёмам, доработка оборудования не требуется.\n'
-    exa_ans = '{ "entities": [ { "type": "Part", "name": "P-1046B" }, { "type": "Supplier", "name": "ВентПром" }, { "type": "Part", "name": "P-1046" }, { "type": "Part", "name": "P-1046" }, { "type": "Part", "name": "P-1046B" } ], "relations": [ { "subject_type": "Part", "subject": "P-1046", "type": "REPLACED_BY", "object_type": "Part", "object": "P-1046B" }, { "subject_type": "Part", "subject": "P-01046B", "type": "SUPPLIED_BY", "object_type": "Supplier", "object": "ВентПром" } ]'
+    exa_inp = '''Сервисный бюллетень SB-2025-01.
+
+    Деталь P-1046 (вентилятор испарителя) снята с производства. Вместо неё устанавливается 
+    деталь P-1046B.
+
+    Поставщик детали P-1046B – «ВентПром». Детали взаимозаменяемы по посадочным местам и 
+    разъёмам, доработка оборудования не требуется.'''
+    exa_ans = '''{ "entities": [ { "type": "Part", "name": "P-1046B" }, 
+    { "type": "Supplier", "name": "ВентПром" }, { "type": "Part", "name": "P-1046" } ], 
+    "relations": [ { "subject_type": "Part", "subject": "P-1046", "type": "REPLACED_BY", 
+    "object_type": "Part", "object": "P-1046B" }, { "subject_type": "Part", 
+    "subject": "P-01046B", "type": "SUPPLIED_BY", "object_type": "Supplier", 
+    "object": "ВентПром" } ]'''
     # sys_prompt = 'say hi'
     # Это где-то уже был готовый мне вывелось в процессе дебага, видимо где-то в тестах
     # Типы сщуностей: ENTITY_TYPES
@@ -60,14 +104,14 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
         { 'role': 'user',      'content': chunk.text },
     ]
     failed = 0
-    for i in range(2):
+    print('достаем чанк', chunk.chunk_id)
+    max_tokens = 512
+    for _ in range(2):
         try:
             res = llm.chat(messages=messages, 
                            json_schema=EXTRACTION_SCHEMA,
-                           max_tokens=256)
+                           max_tokens=max_tokens)
             res = json.loads(res.content)
-            # print(res)
-            print('im trying')
             vocab= vocabulary()
             dropped = 0
             entities = []
@@ -109,17 +153,21 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
                     subj = Entity(type=relation['subject_type'], name=sub_nm)
                     obj = Entity(type=relation['object_type'], name=obj_nm)
                     relations.append(Relation(type=relation['type'], subject=subj, object=obj))
-            print('dropped:', dropped)
         except Exception as e:
             messages.append({
                 'role': 'system',
-                'content': f'При парсинге ответа возникла ошибка {e}. Отправь исправленный json, который сможет распарситься'
+                'content': f'''При парсинге ответа возникла ошибка {e}. 
+                Отправь исправленный json, который сможет распарситься'''
             })
             failed += 1
+            max_tokens = 1724 # Если не хватило токенов для ответа
+            print(e)
+            # print(e, res)
             # Знаете бывает вайбкодинг. А я вот это называю 
         if failed == 0:
             break
     
+    print('провалов', failed)
 
     if failed > 1:
         # Это если оба раза провалились

@@ -42,7 +42,6 @@ def build_graph(results: list[ExtractionResult]) -> nx.DiGraph:
         if (obj, subj) in G.edges and  G.edges[obj, subj]['type'] == 'REPLACED_BY' and \
                 (subj, obj) in G.edges and G.edges[subj, obj]['type'] == 'REPLACED_BY':
             w_os, w_so = G.edges[obj, subj]['weight'], G.edges[subj, obj]['weight']
-            confl = []
             if w_os >= w_so:
                 G.remove_edge(subj, obj)
             if w_so >= w_os:
