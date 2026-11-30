@@ -105,7 +105,7 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     ]
     failed = 0
     print('достаем чанк', chunk.chunk_id)
-    max_tokens = 512
+    max_tokens = 1724
     for _ in range(2):
         try:
             res = llm.chat(messages=messages, 
